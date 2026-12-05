@@ -55,22 +55,40 @@ function checkNoControlChars(line: string): void {
   }
 }
 
-// Every rule the contest imposes on the entry, checked up front.
-function validateEntry(line: string): void {
-  const len = countChars(line);
-  if (len === 0 || line.trim().length === 0) {
+// Every rule the contest imposes on the entry, as one check each.
+// A check throws on the first rule its line breaks; the entry must
+// pass all of them before any I/O happens.
+type EntryCheck = (line: string) => void;
+
+function checkNotEmpty(line: string): void {
+  if (line.length === 0 || line.trim().length === 0) {
     throw new Error("entry is empty or only whitespace");
   }
+}
+
+function checkLength(line: string): void {
+  const len = countChars(line);
   if (len > ENTRY_LIMIT) {
     throw new Error(
       `entry is ${len} characters, ${len - ENTRY_LIMIT} over the ${ENTRY_LIMIT} limit`,
     );
   }
-  if (hasBadWhitespace(line)) {
-    throw new Error("entry has leading or trailing whitespace");
-  }
-  checkSingleLine(line);
-  checkNoControlChars(line);
+}
+
+const ENTRY_CHECKS: EntryCheck[] = [
+  checkNotEmpty,
+  checkLength,
+  (line) => {
+    if (hasBadWhitespace(line)) {
+      throw new Error("entry has leading or trailing whitespace");
+    }
+  },
+  checkSingleLine,
+  checkNoControlChars,
+];
+
+function validateEntry(line: string): void {
+  for (const check of ENTRY_CHECKS) check(line);
 }
 
 function resolveOutputDir(): string {
